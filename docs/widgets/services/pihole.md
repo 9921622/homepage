@@ -16,3 +16,15 @@ widget:
   version: 6 # required if running v6 or higher, defaults to 5
   key: yourpiholeapikey # optional, in v6 can be your password or app password
 ```
+
+If Pi-hole sits behind a reverse proxy that requires its own authentication, you can send extra headers with the widget's requests via `headers` (see [Custom HTTP headers](../../configs/services.md#custom-http-headers)):
+
+```yaml
+widget:
+  type: pihole
+  url: http://pi.hole.or.ip
+  version: 6
+  key: yourpiholeapikey
+  headers:
+    Proxy-Authorization: Basic base64encodedcredentials
+```

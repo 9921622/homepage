@@ -16,6 +16,7 @@ async function login(widget, service) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      ...(widget.headers ?? {}),
     },
     body: JSON.stringify({
       password: widget.key,
@@ -56,7 +57,9 @@ export default async function piholeProxyHandler(req, res) {
   if (!widget.version || widget.version < 6) {
     // pihole v5
     endpoint = "summaryRaw";
-    [status, , data] = await httpProxy(formatApiCall(widgets[widget.type].apiv5, { ...widget, endpoint }));
+    [status, , data] = await httpProxy(formatApiCall(widgets[widget.type].apiv5, { ...widget, endpoint }), {
+      headers: { ...(widget.headers ?? {}) },
+    });
     return res.status(status).send(data);
   }
 
@@ -74,6 +77,7 @@ export default async function piholeProxyHandler(req, res) {
     logger.debug("Calling Pi-hole API endpoint: %s", endpoint);
     const headers = {
       "Content-Type": "application/json",
+      ...(widget.headers ?? {}),
     };
     if (sid) {
       headers["X-FTL-SID"] = sid;

@@ -84,7 +84,7 @@ describe("widgets/pihole/proxy", () => {
 
     await piholeProxyHandler(req, res);
 
-    expect(httpProxy).toHaveBeenCalledWith("http://pi/summaryRaw");
+    expect(httpProxy).toHaveBeenCalledWith("http://pi/summaryRaw", { headers: {} });
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.send).toHaveBeenCalledWith('{"ok":true}');
   });
@@ -115,6 +115,66 @@ describe("widgets/pihole/proxy", () => {
       ads_percentage_today: 5.5,
       dns_queries_today: 99,
     });
+  });
+
+  it("passes custom widget headers to Pi-hole v5 requests", async () => {
+    getServiceWidget.mockResolvedValue({
+      type: "pihole",
+      version: 5,
+      url: "http://pi",
+      headers: { "Proxy-Authorization": "Basic abc" },
+    });
+    httpProxy.mockResolvedValue([200, "application/json", '{"ok":true}']);
+
+    const req = { query: { group: "g", service: "svc", index: "0" } };
+    const res = createRes();
+
+    await piholeProxyHandler(req, res);
+
+    expect(httpProxy).toHaveBeenCalledWith("http://pi/summaryRaw", {
+      headers: { "Proxy-Authorization": "Basic abc" },
+    });
+  });
+
+  it("passes custom widget headers to Pi-hole v6 login and summary requests", async () => {
+    getServiceWidget.mockResolvedValue({
+      type: "pihole",
+      version: 6,
+      url: "http://pi",
+      key: "pw",
+      headers: { "Proxy-Authorization": "Basic abc" },
+    });
+    httpProxy
+      .mockResolvedValueOnce([200, "application/json", JSON.stringify({ session: { sid: "sid123", validity: 1000 } })])
+      .mockResolvedValueOnce([
+        200,
+        "application/json",
+        JSON.stringify({
+          gravity: { domains_being_blocked: 1 },
+          queries: { blocked: 2, percent_blocked: 3, total: 4 },
+        }),
+      ]);
+
+    const req = { query: { group: "g", service: "svc", index: "0" } };
+    const res = createRes();
+
+    await piholeProxyHandler(req, res);
+
+    expect(httpProxy).toHaveBeenNthCalledWith(
+      1,
+      "http://pi/auth",
+      expect.objectContaining({
+        headers: { "Content-Type": "application/json", "Proxy-Authorization": "Basic abc" },
+      }),
+    );
+    expect(httpProxy).toHaveBeenNthCalledWith(
+      2,
+      "http://pi/stats/summary",
+      expect.objectContaining({
+        headers: { "Content-Type": "application/json", "Proxy-Authorization": "Basic abc", "X-FTL-SID": "sid123" },
+      }),
+    );
+    expect(res.statusCode).toBe(200);
   });
 
   it("returns 500 when key is provided but login fails and no SID is cached", async () => {
