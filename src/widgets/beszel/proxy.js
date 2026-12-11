@@ -10,12 +10,13 @@ const proxyName = "beszelProxyHandler";
 const tokenCacheKey = `${proxyName}__token`;
 const logger = createLogger(proxyName);
 
-async function login(loginUrl, username, password, service) {
+async function login(loginUrl, username, password, service, extraHeaders = {}) {
   const authResponse = await httpProxy(loginUrl, {
     method: "POST",
     body: JSON.stringify({ identity: username, password }),
     headers: {
       "Content-Type": "application/json",
+      ...extraHeaders,
     },
   });
 
@@ -57,7 +58,7 @@ export default async function beszelProxyHandler(req, res) {
 
       let token = cache.get(`${tokenCacheKey}.${service}`);
       if (!token) {
-        [status, token] = await login(loginUrl, widget.username, widget.password, service);
+        [status, token] = await login(loginUrl, widget.username, widget.password, service, widget.headers);
         if (status !== 200) {
           logger.debug(`HTTP ${status} logging into Beszel: ${JSON.stringify(token)}`);
           return res.status(status).send(token);
@@ -68,6 +69,7 @@ export default async function beszelProxyHandler(req, res) {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
+          ...(widget.headers ?? {}),
           Authorization: `Bearer ${token}`,
         },
       });
@@ -90,7 +92,7 @@ export default async function beszelProxyHandler(req, res) {
           logger.debug(`Received empty list from Beszel, logging in and trying again.`);
         }
         cache.del(`${tokenCacheKey}.${service}`);
-        [status, token] = await login(loginUrl, widget.username, widget.password, service);
+        [status, token] = await login(loginUrl, widget.username, widget.password, service, widget.headers);
 
         if (status !== 200) {
           logger.debug(`HTTP ${status} logging into Beszel: ${JSON.stringify(data)}`);
@@ -101,6 +103,7 @@ export default async function beszelProxyHandler(req, res) {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
+            ...(widget.headers ?? {}),
             Authorization: `Bearer ${token}`,
           },
         });

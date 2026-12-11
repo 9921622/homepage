@@ -88,6 +88,35 @@ describe("widgets/beszel/proxy", () => {
     expect(res.send).toHaveBeenCalledWith(Buffer.from(JSON.stringify({ items: [1] })));
   });
 
+  it("passes custom widget headers to login and data requests", async () => {
+    getServiceWidget.mockResolvedValue({
+      type: "beszel",
+      url: "http://beszel",
+      username: "u",
+      password: "p",
+      headers: { "Proxy-Authorization": "Basic abc" },
+    });
+
+    httpProxy
+      .mockResolvedValueOnce([200, "application/json", Buffer.from(JSON.stringify({ token: "t1" }))])
+      .mockResolvedValueOnce([200, "application/json", Buffer.from(JSON.stringify({ items: [1] }))]);
+
+    const req = { query: { group: "g", service: "svc", endpoint: "items", index: "0" } };
+    const res = createMockRes();
+
+    await beszelProxyHandler(req, res);
+
+    expect(httpProxy.mock.calls[0][1].headers).toEqual({
+      "Content-Type": "application/json",
+      "Proxy-Authorization": "Basic abc",
+    });
+    expect(httpProxy.mock.calls[1][1].headers).toEqual({
+      "Content-Type": "application/json",
+      "Proxy-Authorization": "Basic abc",
+      Authorization: "Bearer t1",
+    });
+  });
+
   it("retries after receiving an empty list by clearing cache and logging in again", async () => {
     cache.put("beszelProxyHandler__token.svc", "old");
 

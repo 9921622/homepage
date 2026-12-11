@@ -28,3 +28,16 @@ widget:
   systemId: systemId # optional
   version: 2 # optional, default is 1
 ```
+
+If Beszel sits behind a reverse proxy that requires its own authentication, you can send extra headers with the widget's requests via `headers` (see [Custom HTTP headers](../../configs/services.md#custom-http-headers)):
+
+```yaml
+widget:
+  type: beszel
+  url: http://beszel.host.or.ip
+  username: username
+  password: password
+  version: 2
+  headers:
+    Proxy-Authorization: Basic base64encodedcredentials
+```
